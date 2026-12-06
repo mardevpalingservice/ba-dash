@@ -172,6 +172,19 @@ body.shellmode{background:var(--deep)}
     catch (e) { throw failErr('pw', 'Incorrect Password'); }
     var o = JSON.parse(new TextDecoder().decode(plain));
     if (o.v !== 2 || !o.dataKey || !Array.isArray(o.months) || !o.months.length) throw failErr('format', 'Format data tidak dikenali.');
+    // bulan tambahan (tanpa rahasia): data/months-extra.json -> [{id,label,file}], fail-open
+    try {
+      var rx = await fetch('data/months-extra.json', { cache: 'no-store' });
+      if (rx.ok) {
+        var ex = await rx.json();
+        if (Array.isArray(ex)) ex.forEach(function (m) {
+          if (m && /^\d{4}-\d{2}$/.test(m.id) && typeof m.label === 'string' && m.label.length < 40 &&
+              m.file === 'data/' + m.id + '.enc' && !o.months.some(function (x) { return x.id === m.id; }))
+            o.months.push({ id: m.id, label: m.label, file: m.file });
+        });
+        o.months.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+      }
+    } catch (e) { /* fail-open */ }
     return { dataKey: o.dataKey, logToken: o.logToken, months: o.months, defaultMonth: o.defaultMonth };
   }
 
